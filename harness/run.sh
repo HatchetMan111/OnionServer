@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-#  🧪 OnionHafen-Proxmox – Mock-Harness
+#  🧪 OnionServer (OnionHafen) – Mock-Harness
 #  Testet install/onionhafen.sh End-to-End gegen gemockte Proxmox-Umgebung:
 #   - `unshare -rm` mappt den Harness-User auf root (EUID-Prüfung)
 #   - pct/pvesh/pveam/pvesm/qm/curl als Mocks in einer Fakebin
@@ -15,6 +15,7 @@ SCRIPT="$ROOT/install/onionhafen.sh"
 [[ -f "$SCRIPT" ]] || { echo "✘ Installer nicht gefunden: $SCRIPT"; exit 1; }
 command -v unshare >/dev/null 2>&1 || { echo "✘ unshare fehlt (util-linux)"; exit 1; }
 unshare -rm true 2>/dev/null || { echo "✘ unshare -rm funktioniert hier nicht"; exit 1; }
+command -v python3 >/dev/null 2>&1 || { echo "✘ python3 fehlt (für PTY-Interaktionstests)"; exit 1; }
 
 MK=$(mktemp -d /tmp/onionhafen-harness.XXXXXX)
 KEEP="${HARNESS_KEEP:-0}"
@@ -304,6 +305,15 @@ run_script_via_bash_c() { # One-Liner-Simulation: bash -c "$(cat script)" --stat
         bash -c "$(cat "$SCRIPT")" "$@" > "$out" 2>&1
     return $?
 }
+run_script_pty() { # interaktiver Aufruf mit echtem PTY; Antworten kommen über stdin
+    local out="$CUR_DIR/out.log" ans="$CUR_DIR/answers.txt" cmd a
+    cat > "$ans"
+    cmd="unshare -rm env -i PATH=$(printf '%q' "$HOSTBIN") HARNESS_STATE=$(printf '%q' "$HS") REAL_ROOT=$(printf '%q' "$ROOT") HOME=/root TERM=dumb LANG=C.UTF-8 bash $(printf '%q' "$SCRIPT")"
+    for a in "$@"; do cmd+=" $(printf '%q' "$a")"; done
+    # shellcheck disable=SC2086  # cmd ist absichtlich ein Wortstring für sh -c im PTY-Treiber
+    python3 "$HERE/pty_drive.py" "$ans" -- /bin/sh -c "$cmd" > "$out" 2>&1
+    return $?
+}
 
 # Hilfsfunktion: bestehenden Container anlegen
 seed_ct() { # ID STATUS HOSTNAME
@@ -529,6 +539,58 @@ run_script --non-interactive --password p12; rc=$?
 assert_exit 0 "$rc"
 assert_file "$HS/ct_231.create"
 assert_out "Container-IP: 10.120.9.50"
+
+# 23) Interaktiv (PTY): Abfragen erscheinen und Werte werden übernommen
+t "interactive fresh install custom"
+printf '230\n2\n3072\n12\n10.0.0.60/24\n10.0.0.1\nn\ntestpw\n' | run_script_pty; rc=$?
+assert_exit 0 "$rc"
+assert_out "Container-ID [214]:"
+assert_out "CPU-Kerne [4]:"
+assert_out "RAM in MB [4096]:"
+assert_out "Disk in GB [16]:"
+assert_out "Statische IP (CIDR, leer = DHCP):"
+assert_out "Gateway:"
+assert_out "Snowflake-Proxy aktivieren"
+assert_out "[J/n]:"
+assert_out "Root-Passwort des Containers (leer = generieren):"
+assert_fcontains "$HS/ct_230.create" "--cores 2"
+assert_fcontains "$HS/ct_230.create" "--memory 3072"
+assert_fcontains "$HS/ct_230.create" "--rootfs local-lvm:12"
+assert_fcontains "$HS/ct_230.create" "ip=10.0.0.60/24,gw=10.0.0.1"
+assert_fcontains "$HS/pushed/230/root/onionhafen-install.conf" "SNOWFLAKE_ENABLED=0"
+assert_out "2 vCPU, 3072 MB RAM, 12 GB Disk"
+assert_out "Snowflake    : aus"
+assert_out "Root-Passwort: testpw"
+
+# 24) Interaktiv (PTY): bestehender Container → Update-Abfrage, 'n' bricht ab
+t "interactive existing prompt"
+seed_ct 234 running onionhafen
+printf 'n\n' | run_script_pty; rc=$?
+assert_exit 1 "$rc"
+assert_out "existiert bereits – Update durchführen? [J/n]:"
+assert_out "Update:"
+assert_no_calls "pct create"
+
+# 25) Interaktiv (PTY): --uninstall fragt nach; 'n' bricht ab
+t "interactive uninstall abort"
+seed_ct 235 running onionhafen
+printf 'n\n' | run_script_pty --uninstall; rc=$?
+assert_exit 0 "$rc"
+assert_out "wirklich stoppen und löschen?"
+assert_out "[j/N]:"
+assert_out "Abgebrochen"
+assert_file "$HS/ct_235.status"
+assert_no_calls "pct destroy"
+
+# 26) Interaktiv (PTY): --uninstall mit 'j' löscht
+t "interactive uninstall confirm"
+seed_ct 236 running onionhafen
+printf 'j\n' | run_script_pty --uninstall; rc=$?
+assert_exit 0 "$rc"
+assert_out "wirklich stoppen und löschen?"
+assert_out "[j/N]:"
+assert_out "gelöscht"
+assert_no_file "$HS/ct_236.status"
 
 echo
 echo "=============================="

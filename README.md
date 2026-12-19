@@ -1,4 +1,4 @@
-# 🧅 OnionHafen-Proxmox
+# 🧅 OnionHafen (OnionServer)
 
 **Ein LXC. Ein Tor. Dein privater Hafen.**
 
@@ -14,7 +14,7 @@ von Tor erzeugt.
 ## One-Liner (auf dem Proxmox-Host als root)
 
 ```bash
-bash -c "$(wget --no-cache -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionHafen-Proxmox/main/install/onionhafen.sh)"
+bash -c "$(wget --no-cache -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionServer/main/install/onionhafen.sh)"
 ```
 
 Was das Script macht: prüft Community-/Systemvoraussetzungen, lädt das
@@ -173,7 +173,7 @@ Umgebungsvariablen: `CTID`, `CT_HOSTNAME`, `CT_STORAGE`/`STORAGE`,
 
 ```bash
 # Update: neuen Code + Images, Daten/Secrets/Onion-Adressen bleiben erhalten
-bash -c "$(wget --no-cache -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionHafen-Proxmox/main/install/onionhafen.sh)" --update
+bash -c "$(wget --no-cache -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionServer/main/install/onionhafen.sh)" --update
 
 # Status (IP, Onion-Adressen, Tor/Panel/Container)
 ... --status
@@ -263,16 +263,26 @@ cd web && npm install && npm run build   # schreibt app/static/
 
 - Panel-`pytest`: 6/6 grün
 - Mobile-Check (lokal): 51/51 Checks grün (320/360/375/390/414/430 px)
-- Mock-Harness: 105/105 Assertions grün
-- **Live-Test auf ProxSmartHome:** CT 119 `onionhafen` @ `10.120.1.247:8484`
-  - Frische Installation (`--force`: Debian-13-Template, Thin-Pool,
-    unprivileged, nesting/keyctl), Update und Reboot-Test: **grün**
+- Mock-Harness: 138/138 Assertions grün (inkl. PTY-Tests für die interaktiven
+  Abfragen, Update-Rückfrage und Uninstall-Bestätigung)
+- **Live-Test auf ProxSmartHome:** CT 119 `onionhafen` @ `10.120.1.98:8484`
+  - Kompletter User-Durchlauf über den One-Liner-Pfad (`bash -c "$(wget …)"`):
+    interaktive Abfragen (ID, CPU, RAM, Disk, IP, Snowflake, Root-Passwort),
+    frische Installation (Debian-13-Template, Thin-Pool, unprivileged,
+    nesting/keyctl), `--status`, `--update` (Root-Passwort wird nicht erneut
+    angezeigt, Ressourcen aus der CT-Config), `--uninstall` (interaktiv: `n`
+    bricht ab, `j` löscht) und Reboot-Test: **grün**
     (Panel-Health 200, 6/6 Onion-Adressen, Onion-Adressen über Reboot/Update
-    stabil, 5/5 Web-Dienste online,
-    Vaultwarden/FreshRSS/Linkding/PrivateBin/SearXNG-Container laufen,
-    FreshRSS-User `admin` und Linkding-Superuser `admin` automatisch angelegt,
-    SearXNG erreicht den Tor-SOCKS unter `172.28.0.1:9051`, LAN-Zugriff auf
-    Port 9051 wird per `SocksPolicy` abgelehnt).
+    stabil, 5/5 Web-Dienste online, Live-Panel in Chromium Desktop + 390 px
+    ohne Overflow/Konsolenfehler, Vaultwarden/FreshRSS/Linkding/PrivateBin/
+    SearXNG-Container laufen, FreshRSS-User `admin` und Linkding-Superuser
+    `admin` automatisch angelegt, SearXNG erreicht den Tor-SOCKS unter
+    `172.28.0.1:9051`, LAN-Zugriff auf Port 9051 wird per `SocksPolicy`
+    abgelehnt).
+  - **Veröffentlichung:** `HatchetMan111/OnionServer` (öffentlich, Branch
+    `main`). Der One-Liner lädt Installer, Inner-Script und Quell-Archiv direkt
+    von GitHub (Raw-/Codeload-URL); zuvor wurde derselbe Ablauf mit identischen
+    Dateien über einen lokalen HTTP-Mirror getestet.
   - **Einschränkung der Live-Umgebung:** Im Netz von ProxSmartHome werden
     ausgehende Verbindungen zu Tor-Relays blockiert (Host-seitig getestet:
     TCP-Timeouts zu mehreren Relays auf 443/9000/9001; Tor bleibt bei
@@ -294,6 +304,7 @@ deploy/docker-compose.yml      Compose-Stack
 deploy/searxng-settings.yml    SearXNG-Template
 deploy/onionhafen-panel.service systemd-Unit (Panel)
 harness/run.sh                 Mock-Harness
+harness/pty_drive.py           PTY-Treiber für interaktive Harness-Tests
 tests/test_panel.py            Panel-Tests
 tests/mobile_check.py          Mobile-Check
 ```

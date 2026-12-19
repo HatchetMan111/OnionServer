@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # =============================================================================
 #  🧅 OnionHafen – One-Click-Installer (Proxmox VE, LXC)
-#  https://github.com/HatchetMan111/OnionHafen-Proxmox
+#  https://github.com/HatchetMan111/OnionServer
 #
 #  Ein unprivilegierter Debian-13-LXC bündelt das komplette Privatsphäre-Paket:
 #    - Tor (native) mit 6 Hidden Services: Panel, Vaultwarden, PrivateBin,
@@ -13,7 +13,7 @@
 #      erreichbar (kein Port-Forwarding nötig, keine öffentliche Exposition)
 #
 #  Installation (auf dem Proxmox-Host als root):
-#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionHafen-Proxmox/main/install/onionhafen.sh)"
+#    bash -c "$(wget -qLO - https://raw.githubusercontent.com/HatchetMan111/OnionServer/main/install/onionhafen.sh)"
 #
 #  Optionen (direkt hinter dem schließenden Anführungszeichen):
 #    ... " --id 114 --ip 10.120.1.60/24 --gateway 10.120.1.1 --no-snowflake
@@ -28,7 +28,7 @@ INSTALLER_VERSION="1.0.0"
 APP_NAME="OnionHafen"
 APP_SLUG="onionhafen"
 REPO_OWNER="HatchetMan111"
-REPO_NAME="OnionHafen-Proxmox"
+REPO_NAME="OnionServer"
 REPO_BRANCH="main"
 REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}"
 RAW_BASE="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}"
@@ -477,12 +477,15 @@ ask_value() { # prompt default varname
 }
 
 ask_yes_no() { # prompt default(y|n)
-  local prompt="$1" default="${2:-n}" answer=""
+  local prompt="$1" default="${2:-n}" answer="" hint="[j/N]"
   if (( INTERACTIVE == 0 )); then
     [[ "$default" == "y" || "$default" == "j" ]]
     return
   fi
-  read -r -p "${prompt} [j/N]: " answer
+  if [[ "$default" == "y" || "$default" == "j" ]]; then
+    hint="[J/n]"
+  fi
+  read -r -p "${prompt} ${hint}: " answer
   answer="${answer:-$default}"
   [[ "$answer" =~ ^[jJyY]$ ]]
 }
@@ -546,13 +549,13 @@ prepare_source() {
   if [[ -n "$SCRIPT_DIR" && -f "${SCRIPT_DIR}/../app/main.py" && -f "${SCRIPT_DIR}/../deploy/docker-compose.yml" ]]; then
     local repo stage
     repo=$(cd "${SCRIPT_DIR}/.." && pwd)
-    stage="${TMP_DIR}/src/OnionHafen-Proxmox"
+    stage="${TMP_DIR}/src/OnionServer"
     mkdir -p "$stage"
     cp -a "${repo}/app" "${stage}/app"
     cp -a "${repo}/deploy" "${stage}/deploy"
     rm -rf "${stage}/app/__pycache__" "${stage}/app/tests"
     SOURCE_LOCAL_TARBALL="${TMP_DIR}/onionhafen-source.tgz"
-    tar -czf "$SOURCE_LOCAL_TARBALL" -C "${TMP_DIR}/src" OnionHafen-Proxmox
+    tar -czf "$SOURCE_LOCAL_TARBALL" -C "${TMP_DIR}/src" OnionServer
     info "Lokales Quell-Archiv vorbereitet ($(du -h "$SOURCE_LOCAL_TARBALL" | awk '{print $1}'))."
   fi
 }
@@ -707,8 +710,12 @@ verify_installation() {
 
 # ── Zusammenfassung ─────────────────────────────────────────────────────────
 print_summary() {
-  local ct_id="$1" ip s host
+  local ct_id="$1" ip s host cfg_cores cfg_mem cfg_size cfg_host
   ip="${CT_IP_ACTUAL:-$(get_ct_ip "$ct_id")}"
+  cfg_cores=$(pct config "$ct_id" 2>/dev/null | awk -F': ' '/^cores:/{print $2}' || true)
+  cfg_mem=$(pct config "$ct_id" 2>/dev/null | awk -F': ' '/^memory:/{print $2}' || true)
+  cfg_size=$(pct config "$ct_id" 2>/dev/null | sed -n 's/^rootfs:.*size=\([0-9]*\)G.*/\1/p' || true)
+  cfg_host=$(pct config "$ct_id" 2>/dev/null | awk -F': ' '/^hostname:/{print $2}' || true)
   printf '\n'
   header "🧅 ${APP_NAME} ist bereit"
   printf '  Panel (LAN)  : %shttp://%s:%s%s\n' "$CY" "$ip" "$PANEL_PORT" "$NC"
@@ -717,8 +724,12 @@ print_summary() {
     [[ -n "$host" ]] && printf '  %-12s : %shttp://%s%s\n' "${s}" "$GN" "$host" "$NC"
   done
   printf '  Snowflake    : %s\n' "$([[ "$SNOWFLAKE_ENABLED" == "1" ]] && echo "aktiv" || echo "aus")"
-  printf '  Container    : CT %s (%s), %s vCPU, %s MB RAM, %s GB Disk\n' "$ct_id" "$CT_HOSTNAME" "$CT_CORES" "$CT_MEMORY" "$CT_ROOTFS"
-  printf '  Root-Passwort: %s (wird nur hier angezeigt – danach ändern)\n' "$CT_PASSWORD"
+  printf '  Container    : CT %s (%s), %s vCPU, %s MB RAM, %s GB Disk\n' "$ct_id" "${cfg_host:-$CT_HOSTNAME}" "${cfg_cores:-$CT_CORES}" "${cfg_mem:-$CT_MEMORY}" "${cfg_size:-$CT_ROOTFS}"
+  if [[ -n "$CT_PASSWORD" ]]; then
+    printf '  Root-Passwort: %s (wird nur hier angezeigt – danach ändern)\n' "$CT_PASSWORD"
+  else
+    printf '  Root-Passwort: (unverändert – wird nur bei der Erstinstallation angezeigt)\n'
+  fi
   printf '\n  Zugangsdaten (FreshRSS/Linkding/Vaultwarden-Admin-Token):\n'
   pct exec "$ct_id" -- cat /root/onionhafen-credentials.txt 2>/dev/null | sed 's/^/    /' || true
   printf '\n  Konsole      : pct enter %s\n' "$ct_id"
@@ -732,7 +743,6 @@ print_summary() {
 do_install() {
   header "🧅 Installiere ${APP_NAME} (LXC)"
   info "Installer-Version: v${INSTALLER_VERSION}"
-  detect_interactive
 
   local default_id existing
   default_id=$(find_free_id)
@@ -837,7 +847,6 @@ do_update() {
 do_uninstall() {
   header "🗑️  Deinstalliere ${APP_NAME}"
   resolve_existing_ct
-  detect_interactive
   if (( NON_INTERACTIVE == 0 )); then
     if ! ask_yes_no "Container ${CT_ID} (${CT_HOSTNAME}) wirklich stoppen und löschen? Alle Daten gehen verloren!" "n"; then
       info "Abgebrochen – nichts gelöscht."
@@ -883,6 +892,8 @@ main() {
     set -x
   fi
   require_root
+  # Muss VOR der tee-Umleitung laufen: danach ist stdout keine TTY mehr.
+  detect_interactive
 
   mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || true
   # Vollständiges Log mitschneiden (Secrets! Datei wird restriktiv angelegt)
