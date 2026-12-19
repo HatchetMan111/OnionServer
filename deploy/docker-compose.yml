@@ -1,0 +1,109 @@
+# OnionHafen – Docker-Stack (von install/onionhafen-inner.sh nach /opt/onionhafen kopiert)
+# Netz 172.28.0.0/24: SearXNG erreicht den Tor-SOCKS-Proxy des Hosts unter 172.28.0.1:9051.
+name: onionhafen
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  vaultwarden:
+    image: ${VAULTWARDEN_IMAGE:-vaultwarden/server:latest}
+    container_name: onionhafen-vaultwarden
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      ADMIN_TOKEN: ${VAULTWARDEN_ADMIN_TOKEN}
+      SIGNUPS_ALLOWED: ${VAULTWARDEN_SIGNUPS_ALLOWED:-true}
+      WEB_VAULT_ENABLED: "true"
+    volumes:
+      - ./data/vaultwarden:/data
+    ports:
+      - "8200:80"
+    logging: *default-logging
+
+  privatebin:
+    image: ${PRIVATEBIN_IMAGE:-privatebin/nginx-fpm-alpine:stable}
+    container_name: onionhafen-privatebin
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+    volumes:
+      - ./data/privatebin:/srv/data
+    ports:
+      - "8201:8080"
+    logging: *default-logging
+
+  searxng:
+    image: ${SEARXNG_IMAGE:-searxng/searxng:latest}
+    container_name: onionhafen-searxng
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      SEARXNG_SECRET: ${SEARXNG_SECRET}
+    volumes:
+      - ./searxng:/etc/searxng:ro
+      - searxng-cache:/var/cache/searxng
+    ports:
+      - "8202:8080"
+    logging: *default-logging
+
+  freshrss:
+    image: ${FRESHRSS_IMAGE:-freshrss/freshrss:1}
+    container_name: onionhafen-freshrss
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      CRON_MIN: ${FRESHRSS_CRON_MIN:-15,45}
+      ENABLE_ACCESS_LOG: "0"
+      DISABLE_UPDATE: "1"
+      FRESHRSS_INSTALL: |-
+        --default-user ${FRESHRSS_ADMIN_USER}
+        --language en
+        --api-enabled
+      FRESHRSS_USER: |-
+        --user ${FRESHRSS_ADMIN_USER}
+        --password ${FRESHRSS_ADMIN_PASSWORD}
+        --email ${FRESHRSS_ADMIN_EMAIL}
+        --language en
+    volumes:
+      - ./data/freshrss:/var/www/FreshRSS/data
+      - ./data/freshrss-extensions:/var/www/FreshRSS/extensions
+    ports:
+      - "8203:80"
+    logging: *default-logging
+
+  linkding:
+    image: ${LINKDING_IMAGE:-sissbruecker/linkding:latest}
+    container_name: onionhafen-linkding
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-Europe/Berlin}
+      LD_SUPERUSER_NAME: ${LINK_SUPERUSER_NAME:-admin}
+      LD_SUPERUSER_PASSWORD: ${LINK_SUPERUSER_PASSWORD}
+      LD_DISABLE_BACKGROUND_TASKS: ${LINKDING_DISABLE_BACKGROUND_TASKS:-False}
+    volumes:
+      - ./data/linkding:/etc/linkding/data
+    ports:
+      - "8204:9090"
+    logging: *default-logging
+
+  snowflake:
+    image: ${SNOWFLAKE_IMAGE:-thetorproject/snowflake-proxy:latest}
+    container_name: onionhafen-snowflake
+    restart: unless-stopped
+    profiles: ["snowflake"]
+    logging: *default-logging
+
+networks:
+  default:
+    name: onionhafen
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+          gateway: 172.28.0.1
+
+volumes:
+  searxng-cache:

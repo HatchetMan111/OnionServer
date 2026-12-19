@@ -1,0 +1,30 @@
+# OnionHafen – SearXNG-Konfiguration (Template; der Installer ersetzt __SEARXNG_SECRET__)
+use_default_settings: true
+
+general:
+  instance_name: "OnionHafen"
+  donation_url: false
+  contact_url: false
+
+server:
+  secret_key: "__SEARXNG_SECRET__"
+  limiter: false
+  image_proxy: true
+  method: "POST"
+
+search:
+  safe_search: 0
+  autocomplete: "duckduckgo"
+
+# Alle ausgehenden Suchanfragen laufen über den Tor-SOCKS-Proxy des Hosts
+# (Docker-Netz 172.28.0.0/24, Gateway 172.28.0.1, Tor SocksPort 9051).
+# Kein "using_tor_proxy": der zusätzliche check.torproject.org-Ping würde
+# SearXNG beim Start blockieren, falls Tor noch bootstrappt oder der Check
+# nicht erreichbar ist – die Proxies-Route erzwingt Tor trotzdem für jede Anfrage.
+outgoing:
+  proxies:
+    all://:
+      - socks5h://172.28.0.1:9051
+  request_timeout: 6.0
+  max_request_timeout: 25.0
+  extra_proxy_timeout: 15

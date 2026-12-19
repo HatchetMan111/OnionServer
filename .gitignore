@@ -1,0 +1,13 @@
+# Abhängigkeiten / Build-Artefakte
+web/node_modules/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+__pycache__/
+# Hinweis: app/static/ (gebautes Frontend) wird bewusst mitversioniert,
+# damit der LXC-Installer kein Node.js im Container braucht.
+
+# Laufzeitdaten / Logs
+*.log
+data/

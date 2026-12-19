@@ -1,0 +1,34 @@
+[Unit]
+Description=OnionHafen Panel (Status & Onion-Links)
+After=network-online.target tor.service tor@default.service docker.service
+Wants=network-online.target
+Requires=tor.service tor@default.service
+
+[Service]
+Type=simple
+User=onionhafen
+Group=onionhafen
+SupplementaryGroups=debian-tor
+WorkingDirectory=__APP_DIR__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+EnvironmentFile=/etc/onionhafen/panel.env
+ExecStart=__APP_DIR__/.venv/bin/uvicorn app.main:app --app-dir __APP_DIR__ --host 0.0.0.0 --port __PANEL_PORT__ --no-server-header
+Restart=always
+RestartSec=3
+
+# Härtung (Panel braucht nur Leserechte)
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target
