@@ -228,13 +228,61 @@ def main() -> int:
                     button = page.locator(".service-card .copy-btn").first
                     button.click()
                     page.wait_for_timeout(200)
-                    check(button.inner_text() in ("Kopiert!", "Kopieren"), "390px: Copy-Button klickbar")
+                    check(button.inner_text() in ("Kopiert!", "Für Tor kopieren"), "390px: Copy-Button klickbar")
                     status_text = page.locator(".summary-strip").inner_text()
                     check("online" in status_text, f"390px: Statuszeile zeigt online ({status_text!r})")
                     check("5/5" in status_text, f"390px: alle 5 Dienste online ({status_text!r})")
+                    # Onboarding im LAN-Modus
+                    body_text = page.inner_text("body")
+                    check("noch nicht anonym" in body_text.lower(), "390px: LAN-Modus kennzeichnet sich als nicht anonym")
+                    check("So kommst du anonym ins Tor" in body_text, "390px: Onboarding-Überschrift vorhanden")
+                    check("Tor Browser installieren" in body_text, "390px: Schritt 1 Tor Browser installieren")
+                    check("Tor Browser herunterladen" in body_text, "390px: Download-Button Tor Browser")
+                    check("Im Tor Browser öffnen" in body_text, "390px: Schritt 3 im Tor Browser öffnen")
+                    check("kein Marktplatz" in body_text, "390px: Hinweis sicher & legal vorhanden")
+                    check(page.locator('a[href*=".onion"]').count() == 0, "390px: LAN-Modus hat keine klickbaren .onion-Links")
+                    check(
+                        page.locator('a[href*="torproject.org/de/download"]').count() >= 1,
+                        "390px: offizieller Tor-Browser-Download-Link",
+                    )
 
                 context.close()
             browser.close()
+
+            # Tor-Modus simulieren: Hostname endet auf .onion, wird lokal aufgelöst.
+            tor_browser = pw.chromium.launch(
+                args=["--host-resolver-rules=MAP testpanel.onion 127.0.0.1"]
+            )
+            tor_ctx = tor_browser.new_context(
+                viewport={"width": 390, "height": 900},
+                device_scale_factor=3,
+                is_mobile=True,
+                has_touch=True,
+            )
+            tor_page = tor_ctx.new_page()
+            tor_page.goto(f"http://testpanel.onion:{port}/", wait_until="networkidle")
+            tor_page.wait_for_selector(".service-card", timeout=10000)
+            tor_text = tor_page.inner_text("body")
+            tor_metrics = tor_page.evaluate(
+                """() => ({
+                    docW: document.documentElement.scrollWidth,
+                    innerW: window.innerWidth,
+                    bodyW: document.body.scrollWidth,
+                })"""
+            )
+            check("Du bist bereits anonym im Hafen" in tor_text, "Tor-Modus: Anonym-Bestätigung sichtbar")
+            check("Über Tor verbunden" in tor_text, "Tor-Modus: Tor-Verbindungsstatus sichtbar")
+            check("noch nicht anonym" not in tor_text.lower(), "Tor-Modus: kein LAN-Warnhinweis")
+            check("LAN-Adresse dieses Panels" not in tor_text, "Tor-Modus: LAN-Details ausgeblendet")
+            check("10.120.9.42" not in tor_text, "Tor-Modus: keine LAN-IP im Text")
+            check(tor_page.locator('a[href*=".onion"]').count() == 5, "Tor-Modus: 5 klickbare Onion-Dienstlinks")
+            check("Im LAN öffnen" not in tor_text, "Tor-Modus: keine LAN-Öffnen-Buttons")
+            check(tor_metrics["docW"] <= tor_metrics["innerW"] + 0.5, "Tor-Modus 390px: kein horizontaler Overflow")
+            check(tor_metrics["bodyW"] <= tor_metrics["innerW"] + 0.5, "Tor-Modus 390px: body ohne Overflow")
+            tor_page.screenshot(path=str(SHOTS / "panel-tor-390.png"), full_page=True)
+            print(f"  Screenshot: {SHOTS / 'panel-tor-390.png'}")
+            tor_ctx.close()
+            tor_browser.close()
     finally:
         proc.terminate()
         try:

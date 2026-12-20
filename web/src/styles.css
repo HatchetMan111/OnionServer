@@ -200,6 +200,145 @@ button {
   margin-top: 14px;
 }
 
+.eyebrow {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.eyebrow-ok {
+  color: var(--accent);
+}
+
+.eyebrow-warn {
+  color: var(--gold);
+}
+
+.access-card-tor {
+  border-color: var(--border-strong);
+}
+
+.access-card-onboard {
+  border-color: rgba(255, 210, 52, 0.35);
+  background:
+    linear-gradient(170deg, rgba(255, 210, 52, 0.06), transparent 45%),
+    linear-gradient(170deg, var(--card-2), var(--card) 60%);
+}
+
+.meta-warn {
+  color: var(--gold);
+  border-color: rgba(255, 210, 52, 0.35);
+  background: rgba(255, 210, 52, 0.08);
+}
+
+.onboard-steps {
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+
+.onboard-steps li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.onboard-steps li > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.onboard-steps strong {
+  font-size: 0.95rem;
+}
+
+.onboard-steps span {
+  color: var(--muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.onboard-steps a:not(.btn) {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.onboard-steps .access-onion {
+  margin-top: 6px;
+}
+
+.btn-small {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 0.82rem;
+  align-self: flex-start;
+}
+
+.lan-details {
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.lan-details summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.lan-details p {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.lan-details code,
+.info-list code {
+  color: #d7ece5;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.info-card {
+  margin-bottom: 16px;
+}
+
+.info-card h2 {
+  margin: 0 0 10px;
+  font-size: 1.08rem;
+}
+
+.info-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.55;
+}
+
+.info-list li {
+  overflow-wrap: anywhere;
+}
+
+.info-list strong {
+  color: var(--text);
+}
+
 .services-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
@@ -381,6 +520,20 @@ button {
 
 .copy-btn:hover {
   background: rgba(91, 227, 174, 0.16);
+}
+
+.copy-btn.copy-primary {
+  min-height: 44px;
+  padding: 0 15px;
+  border-radius: 10px;
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.9rem;
+}
+
+.copy-btn.copy-primary:hover {
+  background: #7debc0;
 }
 
 .onion-row {

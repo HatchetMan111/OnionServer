@@ -102,7 +102,7 @@ async function copyToClipboard(text) {
   }
 }
 
-function CopyButton({ text, label = 'Kopieren', onCopied }) {
+function CopyButton({ text, label = 'Kopieren', onCopied, primary = false }) {
   const [copied, setCopied] = useState(false);
 
   const handleClick = async () => {
@@ -113,7 +113,12 @@ function CopyButton({ text, label = 'Kopieren', onCopied }) {
   };
 
   return (
-    <button type="button" className="copy-btn" onClick={handleClick} aria-label={`${label}: ${text}`}>
+    <button
+      type="button"
+      className={`copy-btn${primary ? ' copy-primary' : ''}`}
+      onClick={handleClick}
+      aria-label={`${label}: ${text}`}
+    >
       {copied ? 'Kopiert!' : label}
     </button>
   );
@@ -128,7 +133,7 @@ function StatusChip({ online, labelOnline = 'online', labelOffline = 'offline' }
   );
 }
 
-function ServiceCard({ service }) {
+function ServiceCard({ service, viaTor }) {
   const host = service.onion_url ? onionHost(service.onion_url) : null;
   return (
     <article className="card service-card">
@@ -147,18 +152,21 @@ function ServiceCard({ service }) {
       {service.hint ? <p className="hint">{service.hint}</p> : null}
 
       <div className="actions">
-        {service.onion_url ? (
-          <a className="btn btn-primary" href={service.onion_url} target="_blank" rel="noopener noreferrer">
-            Im Tor öffnen
+        {viaTor ? (
+          service.onion_url ? (
+            <a className="btn btn-primary" href={service.onion_url} target="_blank" rel="noopener noreferrer">
+              Im Tor öffnen
+            </a>
+          ) : (
+            <span className="btn btn-disabled" aria-disabled="true">
+              Onion startet …
+            </span>
+          )
+        ) : service.lan_url ? (
+          <a className="btn btn-ghost" href={service.lan_url} target="_blank" rel="noopener noreferrer">
+            Im LAN öffnen (nicht anonym)
           </a>
-        ) : (
-          <span className="btn btn-disabled" aria-disabled="true">
-            Onion startet …
-          </span>
-        )}
-        <a className="btn btn-ghost" href={service.lan_url} target="_blank" rel="noopener noreferrer">
-          Im LAN öffnen
-        </a>
+        ) : null}
       </div>
 
       {host ? (
@@ -166,7 +174,11 @@ function ServiceCard({ service }) {
           <code className="onion-host" title={host}>
             {host}
           </code>
-          <CopyButton text={host} label="Kopieren" />
+          {viaTor ? (
+            <CopyButton text={host} label="Kopieren" />
+          ) : (
+            <CopyButton text={host} label="Für Tor kopieren" primary />
+          )}
         </div>
       ) : (
         <div className="onion-row onion-pending">
@@ -180,39 +192,132 @@ function ServiceCard({ service }) {
 function AccessCard({ data, viaTor }) {
   const panel = data.panel || {};
   const host = panel.onion_url ? onionHost(panel.onion_url) : null;
+  const onionReady = data.tor?.onions_ready ?? 0;
+  const onionTotal = data.tor?.onions_total ?? 0;
+
+  if (viaTor) {
+    return (
+      <section className="card access-card access-card-tor" aria-labelledby="access-title">
+        <span className="eyebrow eyebrow-ok">Tor-Modus · anonym verbunden</span>
+        <div className="access-main">
+          <div className="service-icon brand-icon" aria-hidden="true">
+            <Icon name="onion" size={28} />
+          </div>
+          <div>
+            <h2 id="access-title">Du bist bereits anonym im Hafen</h2>
+            <p className="description">
+              Du erreichst diese Seite über das Tor-Netz. Deine IP-Adresse und dein Standort bleiben vor dem Server
+              verborgen; die Verbindung ist Ende-zu-Ende verschlüsselt. Öffne unten einen Dienst oder speichere diese
+              Adresse als Lesezeichen.
+            </p>
+          </div>
+        </div>
+
+        {host ? (
+          <div className="access-onion">
+            <code className="onion-host">{host}</code>
+            <CopyButton text={host} label="Onion-Adresse kopieren" />
+          </div>
+        ) : (
+          <p className="onion-pending">Die Onion-Adresse des Panels wird noch erzeugt …</p>
+        )}
+
+        <div className="access-meta">
+          <span className="meta-pill meta-ok">
+            <Icon name="onion" size={16} /> Über Tor verbunden
+          </span>
+          <span className="meta-pill">
+            {onionReady}/{onionTotal} Onions aktiv
+          </span>
+          <span className={`meta-pill ${data.snowflake?.enabled ? 'meta-ok' : 'meta-muted'}`}>
+            <Icon name="snowflake" size={16} /> Snowflake-Proxy {data.snowflake?.enabled ? 'aktiv' : 'aus'}
+          </span>
+        </div>
+      </section>
+    );
+  }
+
   return (
-    <section className="card access-card" aria-labelledby="access-title">
+    <section className="card access-card access-card-onboard" aria-labelledby="access-title">
+      <span className="eyebrow eyebrow-warn">LAN-Modus · noch nicht anonym</span>
       <div className="access-main">
         <div className="service-icon brand-icon" aria-hidden="true">
           <Icon name="onion" size={28} />
         </div>
         <div>
-          <h2 id="access-title">Dein Zugang zu diesem Hafen</h2>
+          <h2 id="access-title">So kommst du anonym ins Tor</h2>
           <p className="description">
-            Diese Seite ist selbst als Tor-Onion-Dienst veröffentlicht. Öffne die Adresse im Tor Browser –
-            dann verlässt dein Zugriff das Tor-Netz nicht.
+            Du bist gerade über das lokale Netz verbunden – das ist nur für Einrichtung und Test. Für den anonymen
+            Zugang brauchst du den Tor Browser. In drei Schritten bist du drin:
           </p>
         </div>
       </div>
 
-      {host ? (
-        <div className="access-onion">
-          <code className="onion-host">{host}</code>
-          <CopyButton text={host} label="Onion-Adresse kopieren" />
-        </div>
-      ) : (
-        <p className="onion-pending">Die Onion-Adresse des Panels wird nach dem Tor-Start erzeugt …</p>
-      )}
+      <ol className="onboard-steps">
+        <li>
+          <span className="step-num">1</span>
+          <div>
+            <strong>Tor Browser installieren (kostenlos)</strong>
+            <span>
+              Offiziell und gratis beim Tor Project:{' '}
+              <a href="https://www.torproject.org/de/download/" target="_blank" rel="noopener noreferrer">
+                torproject.org/de/download
+              </a>
+              . PC/Mac/Linux: „Tor Browser“ · Android: „Tor Browser“ · iPhone/iPad: „Onion Browser“.
+            </span>
+            <a
+              className="btn btn-ghost btn-small"
+              href="https://www.torproject.org/de/download/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Tor Browser herunterladen
+            </a>
+          </div>
+        </li>
+        <li>
+          <span className="step-num">2</span>
+          <div>
+            <strong>Diese Onion-Adresse kopieren</strong>
+            <span>
+              Das ist die verschlüsselte Adresse deines Hafens. Sie funktioniert nur im Tor Browser – nicht in Chrome,
+              Safari oder Firefox.
+            </span>
+            {host ? (
+              <div className="access-onion">
+                <code className="onion-host">{host}</code>
+                <CopyButton text={host} label="Onion-Adresse kopieren" />
+              </div>
+            ) : (
+              <p className="onion-pending">Die Onion-Adresse des Panels wird noch erzeugt …</p>
+            )}
+          </div>
+        </li>
+        <li>
+          <span className="step-num">3</span>
+          <div>
+            <strong>Im Tor Browser öffnen</strong>
+            <span>
+              Tor Browser starten → oben in die Adressleiste einfügen → Enter drücken. Fertig: Dein Zugriff verlässt
+              das Tor-Netz nicht, deine echte IP bleibt verborgen. Speichere die Adresse als Lesezeichen.
+            </span>
+          </div>
+        </li>
+      </ol>
+
+      <details className="lan-details">
+        <summary>LAN-Adresse dieses Panels (nur lokal, nicht anonym)</summary>
+        <p>
+          <code>{panel.lan_url || '–'}</code> – dieser Zugang läuft nicht über Tor und ist nicht verschlüsselt. Er ist
+          nur für Einrichtung und Tests im Heimnetz gedacht.
+        </p>
+      </details>
 
       <div className="access-meta">
         <span className="meta-pill">
-          <Icon name="onion" size={16} /> {data.tor?.onions_ready ?? 0}/{data.tor?.onions_total ?? 0} Onions aktiv
+          {onionReady}/{onionTotal} Onions aktiv
         </span>
-        {!viaTor && panel.lan_url ? (
-          <span className="meta-pill meta-muted">LAN: {panel.lan_url}</span>
-        ) : (
-          <span className="meta-pill meta-ok">Du bist über Tor verbunden</span>
-        )}
+        <span className="meta-pill meta-warn">Noch nicht über Tor</span>
         <span className={`meta-pill ${data.snowflake?.enabled ? 'meta-ok' : 'meta-muted'}`}>
           <Icon name="snowflake" size={16} /> Snowflake-Proxy {data.snowflake?.enabled ? 'aktiv' : 'aus'}
         </span>
@@ -221,41 +326,31 @@ function AccessCard({ data, viaTor }) {
   );
 }
 
-function FirstSteps() {
+function InfoCard() {
   return (
-    <section className="card steps-card" aria-labelledby="steps-title">
-      <h2 id="steps-title">So nutzt du OnionHafen</h2>
-      <ol className="steps">
+    <section className="card info-card" aria-labelledby="info-title">
+      <h2 id="info-title">Gut zu wissen: sicher &amp; legal</h2>
+      <ul className="info-list">
         <li>
-          <span className="step-num">1</span>
-          <div>
-            <strong>Tor Browser starten</strong>
-            <span>
-              Von <a href="https://www.torproject.org/download/" target="_blank" rel="noopener noreferrer">torproject.org</a>{' '}
-              laden oder das vorhandene Tor-Browser-Profil öffnen.
-            </span>
-          </div>
+          <strong>Was ist OnionHafen?</strong> Ein privater, anonymer Ort für deine eigenen Dienste – nur für dich und
+          Menschen, denen du eine Onion-Adresse gibst. Kein Marktplatz, kein Exit-Node und keine fremden Inhalte.
         </li>
         <li>
-          <span className="step-num">2</span>
-          <div>
-            <strong>Onion-Adresse anklicken</strong>
-            <span>
-              Jeder Dienst hat eine eigene .onion-Adresse. Der Verkehr bleibt im Tor-Netz, dein Anschluss bleibt unsichtbar.
-            </span>
-          </div>
+          <strong>Ist Tor legal?</strong> Ja. Tor und Onion-Dienste sind in Deutschland und der EU völlig legal und
+          werden von Journalisten, NGOs und Unternehmen für Datenschutz genutzt. Der Tor Browser ist kostenlos und
+          offiziell beim Tor Project erhältlich.
         </li>
         <li>
-          <span className="step-num">3</span>
-          <div>
-            <strong>Anmelden &amp; nutzen</strong>
-            <span>
-              Zugangsdaten für Linkding und FreshRSS stehen in <code>/root/onionhafen-credentials.txt</code> im Container
-              (und in der Installations-Zusammenfassung). Vaultwarden: ersten Account im Web-Vault anlegen.
-            </span>
-          </div>
+          <strong>Warum ist es sicher?</strong> Onion-Adressen sind kryptografische Schlüssel: Die Verbindung ist
+          Ende-zu-Ende verschlüsselt und eindeutig. Im Tor Browser sieht der Server deine echte IP nicht – im
+          LAN-Modus bist du dagegen nicht anonym.
         </li>
-      </ol>
+        <li>
+          <strong>Zugangsdaten:</strong> FreshRSS und Linkding nutzen <code>admin</code> mit dem Passwort aus{' '}
+          <code>/root/onionhafen-credentials.txt</code> im Container (steht auch in der Installations-Zusammenfassung).
+          Bei Vaultwarden legst du beim ersten Öffnen einen eigenen Account an.
+        </li>
+      </ul>
     </section>
   );
 }
@@ -306,7 +401,7 @@ export default function App() {
             </div>
             <div>
               <h1>OnionHafen</h1>
-              <p>Privatsphäre-Dienste · ein LXC · ein Tor</p>
+              <p>Dein privater, anonymer Hafen · ein LXC · ein Tor</p>
             </div>
           </div>
           <div className="hero-actions">
@@ -356,16 +451,17 @@ export default function App() {
             <section aria-label="Dienste">
               <div className="services-grid">
                 {(data.services || []).map((service) => (
-                  <ServiceCard key={service.id} service={service} />
+                  <ServiceCard key={service.id} service={service} viaTor={viaTor} />
                 ))}
               </div>
             </section>
 
-            <FirstSteps />
+            <InfoCard />
 
             <footer className="footer">
               <p>
-                OnionHafen v{data.version} · keine externen Skripte, Fonts oder Tracker ·{' '}
+                OnionHafen v{data.version} · kein Exit-Node · kein Marktplatz · keine externen Skripte, Fonts oder
+                Tracker ·{' '}
                 <a href="https://www.torproject.org/" target="_blank" rel="noopener noreferrer">
                   Tor Project
                 </a>

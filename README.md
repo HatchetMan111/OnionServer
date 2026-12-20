@@ -11,6 +11,30 @@ Kein Port-Forwarding, keine öffentliche IP, keine externe Cloud. Die Dienste si
 im LAN und über Tor erreichbar; die `.onion`-Adressen werden beim ersten Start
 von Tor erzeugt.
 
+## Ist das legal? – Ja, und was ist das genau?
+
+**Kurz: OnionHafen ist völlig legal – ein privater, anonymer Ort für deine eigenen
+Dienste.**
+
+- **Tor und `.onion`-Dienste sind legal:** In Deutschland und der EU darf jeder
+  Tor und den Tor Browser nutzen und Hidden Services betreiben. Tor wird von
+  Journalisten, NGOs, Behörden und Unternehmen für Datenschutz und
+  Zensurumgehung eingesetzt.
+- **Kein Marktplatz, kein Exit-Node, kein fremder Inhalt:** OnionHafen ist kein
+  Darknet-Marktplatz und kein Ausgangsknoten (Exit-Relay) für fremden
+  Internetverkehr. Hier laufen nur deine eigenen Dienste (Passwörter, Notizen,
+  RSS, Lesezeichen, Suche). Die Dienste sind durch Passwörter geschützt; die
+  `.onion`-Adressen sind kryptografische Schlüssel und nicht öffentlich im
+  Internet auffindbar.
+- **Was Snowflake macht:** Der optionale Snowflake-Proxy stellt einen kleinen
+  Teil deiner Bandbreite bereit, damit Menschen in zensierten Netzen überhaupt
+  eine Verbindung ins Tor bekommen – auch das ist legal und Teil des offiziellen
+  Tor-Netzwerks.
+- **Verantwortung bleibt bei dir:** Du entscheidest, wem du eine `.onion`-Adresse
+  gibst und welche Inhalte du in deinen Diensten speicherst. Für illegale Inhalte
+  in deinen Accounts bist du selbst verantwortlich – wie bei jedem selbst
+  gehosteten Dienst.
+
 ## One-Liner (auf dem Proxmox-Host als root)
 
 ```bash
@@ -37,7 +61,7 @@ alles per HTTP- und Onion-Check.
 
 | Dienst | Port (LAN) | Zweck | Tor |
 |---|---|---|---|
-| **Panel** (FastAPI + React) | 8484 | Status, LAN- und `.onion`-Links, Copy-Buttons | eigener Hidden Service |
+| **Panel** (FastAPI + React) | 8484 | Status, Tor-Onboarding (LAN-Modus) bzw. Anonym-Bestätigung (Tor-Modus), `.onion`-Links, Copy-Buttons | eigener Hidden Service |
 | **Vaultwarden** | 8200 | Bitwarden-kompatibler Passwort-Manager | eigener Hidden Service |
 | **PrivateBin** | 8201 | E2E-verschlüsselter Pastebin (Dateien/Texte) | eigener Hidden Service |
 | **SearXNG** | 8202 | Private Meta-Suche; **alle ausgehenden Anfragen über Tor-SOCKS** | eigener Hidden Service |
@@ -121,21 +145,43 @@ verfügbare Storage mit Warnung.
 6. **Zusammenfassung:** Panel-URL, alle `.onion`-Adressen, Root-Passwort und
    Zugangsdaten werden angezeigt.
 
-### Erste Schritte mit Tor Browser
+### Erste Schritte mit Tor Browser (für Einsteiger)
 
-1. [Tor Browser](https://www.torproject.org/download/) öffnen.
-2. Die `.onion`-Adresse des Panels (oder eines Dienstes) aus der
-   Installations-Zusammenfassung öffnen. Der Panel zeigt alle Dienste, Status
-   und Copy-Buttons.
-3. **Vaultwarden** im Tor Browser über `.onion` öffnen (Web-Vault braucht einen
-   sicheren Kontext/HTTPS – im Tor Browser ist `.onion` ein sicherer Kontext; im
-   LAN-HTTP funktioniert die Web-Crypto ggf. nicht). Ersten Account anlegen.
-4. **FreshRSS** und **Linkding** sind mit den generierten Admin-Zugangsdaten
-   (`admin` / Passwort aus der Zusammenfassung) sofort nutzbar.
-5. **PrivateBin** und **SearXNG** brauchen keinen Login.
-6. Passwörter nach dem ersten Login ändern; Vaultwarden-Signups nach dem
-   ersten Account ggf. schließen (`VAULTWARDEN_SIGNUPS_ALLOWED=false` in
-   `/opt/onionhafen/.env`, dann `--update`).
+**Was ist der Tor Browser?** Ein kostenloser Browser vom Tor Project, der deinen
+Internetverkehr über das Tor-Netz leitet. Nur damit funktionieren `.onion`-Adressen.
+
+1. **Tor Browser installieren** – offiziell und kostenlos unter
+   [torproject.org/de/download](https://www.torproject.org/de/download/)
+   (Windows, macOS, Linux, Android). Auf iPhone/iPad heißt die App **Onion
+   Browser** (App Store). Nur die offizielle Tor-Project-Seite verwenden.
+2. **Onion-Adresse holen** – die Adresse des Panels steht in der
+   Installations-Zusammenfassung oder in der Ausgabe von `--status` (im Container
+   unter `/var/lib/tor/onion/panel/hostname`). Im LAN-Modus zeigt das Panel die
+   Adresse groß mit „Onion-Adresse kopieren“.
+3. **Im Tor Browser öffnen** – Tor Browser starten (beim ersten Start
+   „Verbinden“ klicken), oben in die Adressleiste einfügen, Enter drücken. Ab
+   jetzt läuft alles über das Tor-Netz; deine echte IP ist vor dem Server
+   verborgen. Adresse als Lesezeichen speichern.
+4. **Dienste öffnen** – im Tor-Modus zeigt das Panel „Du bist bereits anonym im
+   Hafen“ und pro Dienst „Im Tor öffnen“. Ein Klick öffnet den jeweiligen Dienst
+   über seine eigene `.onion`-Adresse.
+5. **Anmelden** – FreshRSS/Linkding: Benutzer `admin` + Passwort aus der
+   Installations-Zusammenfassung bzw. `/root/onionhafen-credentials.txt` im
+   Container. Vaultwarden: beim ersten Öffnen eigenen Account anlegen (im Tor
+   Browser, da `.onion` ein sicherer Kontext ist). PrivateBin und SearXNG brauchen
+   keinen Login.
+6. **Sicher bleiben** – Passwörter nach dem ersten Login ändern;
+   Vaultwarden-Signups nach dem ersten Account ggf. schließen
+   (`VAULTWARDEN_SIGNUPS_ALLOWED=false` in `/opt/onionhafen/.env`, dann
+   `--update`); `.onion`-Adressen nur an Vertrauenspersonen weitergeben.
+
+> **Gut zu wissen – die zwei Modi des Panels:** Öffnest du das Panel über die
+> LAN-Adresse (`http://<CT-IP>:8484`), bist du **nicht anonym**. Das Panel zeigt
+> dann eine gelbe Schritt-für-Schritt-Anleitung „So kommst du anonym ins Tor“ mit
+> Download-Link und Copy-Button und blendet klickbare Onion-Links aus. Öffnest du
+> es über die `.onion`-Adresse im Tor Browser, zeigt es grün „Du bist bereits
+> anonym im Hafen“ und blendet LAN-Adressen aus. Im Panel steht außerdem der
+> Hinweis „Gut zu wissen: sicher & legal“ (kein Marktplatz, kein Exit-Node).
 
 ## Optionen
 
@@ -262,7 +308,8 @@ cd web && npm install && npm run build   # schreibt app/static/
 ### Teststand
 
 - Panel-`pytest`: 6/6 grün
-- Mobile-Check (lokal): 51/51 Checks grün (320/360/375/390/414/430 px)
+- Mobile-Check (lokal): 68/68 Checks grün (320/360/375/390/414/430 px, inkl.
+  LAN-Onboarding, „sicher & legal“-Hinweis und Tor-Modus-Simulation mit `.onion`-Hostname)
 - Mock-Harness: 138/138 Assertions grün (inkl. PTY-Tests für die interaktiven
   Abfragen, Update-Rückfrage und Uninstall-Bestätigung)
 - **Live-Test auf ProxSmartHome:** CT 119 `onionhafen` @ `10.120.1.231:8484`
