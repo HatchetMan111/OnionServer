@@ -327,6 +327,11 @@ cd web && npm install && npm run build   # schreibt app/static/
     `admin` automatisch angelegt, SearXNG erreicht den Tor-SOCKS unter
     `172.28.0.1:9051`, LAN-Zugriff auf Port 9051 wird per `SocksPolicy`
     abgelehnt).
+  - **Panel-UX (Update 20.12.2026):** LAN-Modus zeigt live das Onboarding
+    „So kommst du anonym ins Tor“ (Download-Link, Copy-Button, keine klickbaren
+    `.onion`-Links); Tor-Modus (per `.onion`-Hostname simuliert) zeigt „Du bist
+    bereits anonym im Hafen“ und blendet LAN-Adressen aus – live in Chromium
+    Desktop + 390 px ohne Overflow/Konsolenfehler geprüft.
   - **Einschränkung der Live-Umgebung:** Im Netz von ProxSmartHome werden
     ausgehende Verbindungen zu Tor-Relays blockiert (Host-seitig getestet:
     TCP-Timeouts zu mehreren Relays auf 443/9000/9001; Tor bleibt bei
